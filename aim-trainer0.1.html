@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="cs">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,14 +10,16 @@
             padding: 0;
             box-sizing: border-box;
             user-select: none;
+            -webkit-user-select: none;
         }
 
         body {
             background: #0a0a0f;
             color: #fff;
-            font-family: 'Segoe UI', system-ui, sans-serif;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
             overflow: hidden;
             cursor: none;
+            touch-action: none;
         }
 
         #gameCanvas {
@@ -25,10 +27,11 @@
             position: fixed;
             top: 0;
             left: 0;
+            width: 100%;
+            height: 100%;
             background: radial-gradient(ellipse at center, #1a1a2e 0%, #0a0a0f 100%);
         }
 
-        /* Crosshair - přesně na myši */
         #crosshair {
             position: fixed;
             width: 24px;
@@ -73,17 +76,6 @@
             box-shadow: 0 0 8px rgba(255,255,255,1);
         }
 
-        #crosshair .gap {
-            position: absolute;
-            width: 8px;
-            height: 8px;
-            background: transparent;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-        }
-
-        /* HUD */
         .hud {
             position: fixed;
             top: 0;
@@ -128,7 +120,28 @@
             text-shadow: 0 0 20px rgba(0,204,255,0.3);
         }
 
-        /* Menu */
+        .tracking-indicator {
+            position: fixed;
+            top: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,255,136,0.2);
+            border: 2px solid #00ff88;
+            border-radius: 20px;
+            padding: 8px 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #00ff88;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .tracking-indicator.show {
+            opacity: 1;
+        }
+
         .menu-overlay {
             position: fixed;
             top: 0;
@@ -141,16 +154,18 @@
             align-items: center;
             z-index: 100;
             backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
 
         .menu-content {
             text-align: center;
             max-width: 600px;
             padding: 40px;
+            width: 90%;
         }
 
         .menu-content h1 {
-            font-size: 4rem;
+            font-size: 3.5rem;
             font-weight: 900;
             background: linear-gradient(135deg, #00ff88, #00ccff);
             -webkit-background-clip: text;
@@ -253,6 +268,7 @@
             letter-spacing: 3px;
             transition: all 0.3s;
             margin-top: 20px;
+            display: inline-block;
         }
 
         .start-btn:hover {
@@ -260,7 +276,6 @@
             box-shadow: 0 10px 40px rgba(0,255,136,0.4);
         }
 
-        /* Results */
         .results-overlay {
             position: fixed;
             top: 0;
@@ -273,11 +288,14 @@
             align-items: center;
             z-index: 100;
             backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
 
         .results-content {
             text-align: center;
             padding: 40px;
+            width: 90%;
+            max-width: 700px;
         }
 
         .results-content h2 {
@@ -312,7 +330,6 @@
             margin-top: 5px;
         }
 
-        /* Hit effects */
         .hit-marker {
             position: fixed;
             width: 40px;
@@ -404,82 +421,86 @@
         .combo-display.show {
             opacity: 1;
         }
+
+        @media (max-width: 600px) {
+            .menu-content h1 { font-size: 2.5rem; }
+            .mode-grid { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .hud-stat .value { font-size: 1.5rem; }
+        }
     </style>
 </head>
 <body>
     <canvas id="gameCanvas"></canvas>
 
-    <!-- Crosshair - přesně pod myší -->
     <div id="crosshair">
         <div class="line-v"></div>
         <div class="line-h"></div>
-        <div class="gap"></div>
         <div class="dot"></div>
     </div>
 
-    <!-- HUD -->
     <div class="hud" id="hud" style="display:none;">
         <div class="hud-stat">
-            <div class="label">Skóre</div>
+            <div class="label">Score</div>
             <div class="value score" id="scoreDisplay">0</div>
         </div>
         <div class="hud-stat">
-            <div class="label">Přesnost</div>
+            <div class="label">Accuracy</div>
             <div class="value accuracy" id="accuracyDisplay">100%</div>
         </div>
         <div class="hud-stat">
-            <div class="label">Cíle</div>
+            <div class="label">Targets</div>
             <div class="value" id="targetsDisplay">0</div>
         </div>
         <div class="hud-stat">
-            <div class="label">Čas</div>
+            <div class="label">Time</div>
             <div class="value" id="timeDisplay">60</div>
         </div>
     </div>
 
     <div class="combo-display" id="comboDisplay">🔥 COMBO x5!</div>
+    <div class="tracking-indicator" id="trackingIndicator">🎯 TRACKING ACTIVE</div>
     <div class="timer-bar" id="timerBar" style="display:none;"></div>
 
-    <!-- Menu -->
     <div class="menu-overlay" id="menu">
         <div class="menu-content">
             <h1>AIM TRAINER</h1>
-            <p class="subtitle">PRO FPS TRÉNINK</p>
+            <p class="subtitle">PRO FPS TRAINING</p>
             
             <div class="mode-grid">
                 <div class="mode-btn active" onclick="selectMode('grid')">
                     <h3>🎯 Grid Shot</h3>
-                    <p>Klikej na cíle v mřížce</p>
+                    <p>Click targets in a grid</p>
                 </div>
                 <div class="mode-btn" onclick="selectMode('flick')">
                     <h3>⚡ Flick Shot</h3>
-                    <p>Rychlé přesuny mezi cíli</p>
+                    <p>Quick flick between targets</p>
                 </div>
                 <div class="mode-btn" onclick="selectMode('tracking')">
                     <h3>🎱 Tracking</h3>
-                    <p>Sleduj pohybující se cíl</p>
+                    <p>Hold crosshair on target</p>
                 </div>
                 <div class="mode-btn" onclick="selectMode('reaction')">
                     <h3>💥 Reaction</h3>
-                    <p>Cíle se objeví na krátko</p>
+                    <p>Targets appear briefly</p>
                 </div>
             </div>
 
             <div class="settings">
                 <div class="setting-row">
-                    <label>Velikost cíle</label>
+                    <label>Target Size</label>
                     <input type="range" id="targetSize" min="20" max="80" value="40">
                 </div>
                 <div class="setting-row">
-                    <label>Rychlost cíle</label>
+                    <label>Target Speed</label>
                     <input type="range" id="targetSpeed" min="1" max="10" value="5">
                 </div>
                 <div class="setting-row">
-                    <label>Délka hry</label>
+                    <label>Game Duration</label>
                     <select id="gameDuration">
-                        <option value="30">30 sekund</option>
-                        <option value="60" selected>60 sekund</option>
-                        <option value="120">120 sekund</option>
+                        <option value="30">30 seconds</option>
+                        <option value="60" selected>60 seconds</option>
+                        <option value="120">120 seconds</option>
                     </select>
                 </div>
             </div>
@@ -488,34 +509,33 @@
         </div>
     </div>
 
-    <!-- Results -->
     <div class="results-overlay" id="results">
         <div class="results-content">
-            <h2>🏆 VÝSLEDKY</h2>
+            <h2>🏆 RESULTS</h2>
             <div class="stats-grid">
                 <div class="stat-card">
                     <div class="num" id="finalScore">0</div>
-                    <div class="desc">Celkové skóre</div>
+                    <div class="desc">Total Score</div>
                 </div>
                 <div class="stat-card">
                     <div class="num" id="finalAccuracy">0%</div>
-                    <div class="desc">Přesnost</div>
+                    <div class="desc">Accuracy</div>
                 </div>
                 <div class="stat-card">
                     <div class="num" id="finalTargets">0</div>
-                    <div class="desc">Zasažených cílů</div>
+                    <div class="desc">Targets Hit</div>
                 </div>
                 <div class="stat-card">
                     <div class="num" id="finalAvgTime">0ms</div>
-                    <div class="desc">Průměrná reakce</div>
+                    <div class="desc">Avg Reaction</div>
                 </div>
                 <div class="stat-card">
                     <div class="num" id="finalCombo">0</div>
-                    <div class="desc">Nejvyšší combo</div>
+                    <div class="desc">Max Combo</div>
                 </div>
                 <div class="stat-card">
                     <div class="num" id="finalRank">D</div>
-                    <div class="desc">Hodnocení</div>
+                    <div class="desc">Rank</div>
                 </div>
             </div>
             <button class="start-btn" onclick="showMenu()">↺ MENU</button>
@@ -526,8 +546,7 @@
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         const crosshair = document.getElementById('crosshair');
-        
-        // Resize
+
         function resize() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
@@ -535,20 +554,16 @@
         resize();
         window.addEventListener('resize', resize);
 
-        // Crosshair 1:1 tracking - přesně za myší
         let mouseX = window.innerWidth / 2;
         let mouseY = window.innerHeight / 2;
 
         document.addEventListener('mousemove', (e) => {
             mouseX = e.clientX;
             mouseY = e.clientY;
-            
-            // Přímý update pozice - žádné zpoždění
             crosshair.style.left = mouseX + 'px';
             crosshair.style.top = mouseY + 'px';
         });
 
-        // Game state
         let gameState = 'menu';
         let currentMode = 'grid';
         let score = 0;
@@ -562,11 +577,10 @@
         let reactionTimes = [];
         let gameInterval;
         let spawnInterval;
-
-        // Settings
         let targetSize = 40;
         let targetSpeed = 5;
         let gameDuration = 60;
+        let trackingInterval = null;
 
         function selectMode(mode) {
             currentMode = mode;
@@ -580,7 +594,9 @@
             document.getElementById('hud').style.display = 'none';
             document.getElementById('timerBar').style.display = 'none';
             document.getElementById('crosshair').style.display = 'none';
+            document.getElementById('trackingIndicator').classList.remove('show');
             document.body.style.cursor = 'default';
+            if (trackingInterval) clearInterval(trackingInterval);
             gameState = 'menu';
         }
 
@@ -620,6 +636,11 @@
                 }, 600);
             } else if (currentMode === 'tracking') {
                 spawnTarget();
+                document.getElementById('trackingIndicator').classList.add('show');
+                // Tracking: check every 100ms if crosshair is on target
+                trackingInterval = setInterval(() => {
+                    checkTracking();
+                }, 100);
             } else if (currentMode === 'reaction') {
                 spawnInterval = setInterval(() => {
                     if (targets.length < 1) spawnTarget();
@@ -639,10 +660,40 @@
             gameLoop();
         }
 
+        function checkTracking() {
+            if (gameState !== 'playing' || currentMode !== 'tracking') return;
+            
+            for (let i = targets.length - 1; i >= 0; i--) {
+                if (targets[i].contains(mouseX, mouseY) && !targets[i].hit) {
+                    // Tracking hit - just holding crosshair on target
+                    targets[i].trackingHits = (targets[i].trackingHits || 0) + 1;
+                    
+                    // Every 10 ticks (1 second) on target = score
+                    if (targets[i].trackingHits >= 10) {
+                        targets[i].trackingHits = 0;
+                        const points = 150 + combo * 30;
+                        score += points;
+                        hits++;
+                        
+                        updateCombo();
+                        updateHUD();
+                        
+                        createExplosion(targets[i].x, targets[i].y, '#00ff88');
+                        showDamageText(targets[i].x, targets[i].y, '+' + points, '#00ff88');
+                        
+                        // Visual feedback on target
+                        targets[i].flashTime = Date.now();
+                    }
+                }
+            }
+        }
+
         class Target {
             constructor() {
                 this.size = targetSize + Math.random() * 20 - 10;
                 this.spawnTime = Date.now();
+                this.trackingHits = 0;
+                this.flashTime = 0;
                 
                 if (currentMode === 'tracking') {
                     this.x = canvas.width / 2;
@@ -683,7 +734,8 @@
             }
 
             draw() {
-                const age = Date.now() - this.spawnTime;
+                // Flash effect when tracking
+                const isFlashing = Date.now() - this.flashTime < 200;
                 
                 if (this.hit) {
                     const progress = (Date.now() - this.hitTime) / 300;
@@ -703,35 +755,36 @@
                     return;
                 }
                 
-                // Glow
-                const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size);
+                // Outer glow - bigger when tracking
+                const glowSize = isFlashing ? this.size * 1.5 : this.size;
+                const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, glowSize);
                 gradient.addColorStop(0, 'rgba(0, 255, 136, 0.3)');
                 gradient.addColorStop(0.7, 'rgba(0, 204, 255, 0.1)');
                 gradient.addColorStop(1, 'transparent');
                 
                 ctx.fillStyle = gradient;
                 ctx.beginPath();
-                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.arc(this.x, this.y, glowSize, 0, Math.PI * 2);
                 ctx.fill();
                 
-                // Main
-                ctx.fillStyle = '#00ff88';
+                // Main circle
+                ctx.fillStyle = isFlashing ? '#fff' : '#00ff88';
                 ctx.shadowColor = '#00ff88';
-                ctx.shadowBlur = 20;
+                ctx.shadowBlur = isFlashing ? 40 : 20;
                 ctx.beginPath();
                 ctx.arc(this.x, this.y, this.size / 2, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.shadowBlur = 0;
                 
-                // Inner
-                ctx.fillStyle = '#fff';
+                // Inner circle
+                ctx.fillStyle = isFlashing ? '#00ff88' : '#fff';
                 ctx.beginPath();
                 ctx.arc(this.x, this.y, this.size / 4, 0, Math.PI * 2);
                 ctx.fill();
                 
-                // Timer ring
+                // Timer ring for reaction mode
                 if (this.lifetime !== Infinity) {
-                    const remaining = 1 - (age / this.lifetime);
+                    const remaining = 1 - ((Date.now() - this.spawnTime) / this.lifetime);
                     ctx.strokeStyle = remaining < 0.3 ? '#ff4444' : '#00ccff';
                     ctx.lineWidth = 3;
                     ctx.beginPath();
@@ -739,13 +792,17 @@
                     ctx.stroke();
                 }
                 
-                // HP bar
+                // Tracking indicator ring
                 if (currentMode === 'tracking') {
-                    const barWidth = this.size;
-                    ctx.fillStyle = '#333';
-                    ctx.fillRect(this.x - barWidth / 2, this.y - this.size / 2 - 15, barWidth, 6);
-                    ctx.fillStyle = '#00ff88';
-                    ctx.fillRect(this.x - barWidth / 2, this.y - this.size / 2 - 15, barWidth * (this.hp / 100), 6);
+                    // Show progress ring
+                    const progress = (this.trackingHits || 0) / 10;
+                    if (progress > 0) {
+                        ctx.strokeStyle = '#00ff88';
+                        ctx.lineWidth = 4;
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.size / 2 + 8, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+                        ctx.stroke();
+                    }
                 }
             }
 
@@ -841,11 +898,10 @@
             document.getElementById('targetsDisplay').textContent = hits;
         }
 
-        // Shooting - používá mouseX/mouseY (přesná pozice crosshairu)
+        // Click handler for non-tracking modes
         canvas.addEventListener('mousedown', (e) => {
-            if (gameState !== 'playing') return;
+            if (gameState !== 'playing' || currentMode === 'tracking') return;
             
-            // Použijeme aktuální pozici myši - 1:1 přesnost
             const mx = mouseX;
             const my = mouseY;
             
@@ -882,14 +938,6 @@
                     
                     hit = true;
                     
-                    if (currentMode === 'tracking') {
-                        targets[i].hp -= 25;
-                        if (targets[i].hp > 0) {
-                            targets[i].hit = false;
-                            hit = false;
-                        }
-                    }
-                    
                     if (currentMode === 'flick' || currentMode === 'reaction') {
                         setTimeout(() => spawnTarget(), 200);
                     }
@@ -913,7 +961,6 @@
             
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             
-            // Grid
             ctx.strokeStyle = 'rgba(255,255,255,0.03)';
             ctx.lineWidth = 1;
             const gridSize = 50;
@@ -943,6 +990,7 @@
             gameState = 'results';
             clearInterval(gameInterval);
             clearInterval(spawnInterval);
+            if (trackingInterval) clearInterval(trackingInterval);
             
             const accuracy = hits + misses > 0 ? Math.round((hits / (hits + misses)) * 100) : 0;
             const avgReaction = reactionTimes.length > 0 ? 
@@ -968,10 +1016,10 @@
             document.getElementById('hud').style.display = 'none';
             document.getElementById('timerBar').style.display = 'none';
             document.getElementById('crosshair').style.display = 'none';
+            document.getElementById('trackingIndicator').classList.remove('show');
             document.body.style.cursor = 'default';
         }
 
-        // Init
         showMenu();
     </script>
 </body>
